@@ -1,14 +1,23 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-const DEFAULT_SUPABASE_URL = 'https://nxvaqutewvgpwtojobiy.supabase.co';
-const DEFAULT_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54dmFxdXRld3ZncHd0b2pvYml5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU4MzIyNzIsImV4cCI6MjEwMTQwODI3Mn0.08eOmYM8LxJiJrL7Z8GYH1FQaGZAlyZspWyvj9czhes';
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY;
+export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  console.warn('Missing Supabase configuration. Using default client fallback.');
+let supabaseInstance: SupabaseClient;
+
+if (isSupabaseConfigured) {
+  supabaseInstance = createClient(supabaseUrl, supabaseAnonKey);
+} else {
+  console.warn(
+    'VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY environment variable is missing.'
+  );
+  // Create a placeholder shell to avoid crashes at module import time
+  supabaseInstance = createClient(
+    'https://placeholder-url.supabase.co',
+    'placeholder-anon-key'
+  );
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
-
+export const supabase = supabaseInstance;

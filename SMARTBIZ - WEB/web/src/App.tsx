@@ -1,6 +1,8 @@
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { RoleGuard } from './components/RoleGuard';
+import { isSupabaseConfigured } from './lib/supabase';
+import { SupabaseConfigError } from './components/SupabaseConfigError';
 
 // Layouts
 import MainLayout from './layouts/MainLayout';
@@ -81,6 +83,10 @@ const AppRoutes = () => {
 };
 
 function App() {
+  if (!isSupabaseConfigured) {
+    return <SupabaseConfigError />;
+  }
+
   return (
     <AuthProvider>
       <HashRouter>
