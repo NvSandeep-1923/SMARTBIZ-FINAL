@@ -2,7 +2,7 @@ import os
 import re
 import pytest
 
-PROJECT_ROOT = r"c:\Users\sande\Desktop\SMARTBIZ - Final"
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 class TestDefensiveSecurityCompliance:
     def test_sec_001_no_hardcoded_supabase_service_keys(self):

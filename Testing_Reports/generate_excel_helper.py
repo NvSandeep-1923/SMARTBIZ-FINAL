@@ -14,7 +14,7 @@ from reportlab.platypus import (
 
 print("Starting QA Package Generation...")
 
-BASE_DIR = r"c:\Users\sande\Desktop\SMARTBIZ - Final\Testing_Reports"
+BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 SELENIUM_DIR = os.path.join(BASE_DIR, "Selenium_Web")
 LOAD_DIR = os.path.join(BASE_DIR, "Load_Testing")
 SECURITY_DIR = os.path.join(BASE_DIR, "Security_Compliance")
@@ -195,7 +195,12 @@ def build_excel(filepath, suite_name, prefix, test_cases, summary_stats, defects
         col_letter = get_column_letter(col[0].column)
         ws5.column_dimensions[col_letter].width = max(max_len + 3, 18)
 
-    wb.save(filepath)
-    print(f"Saved Excel report to {filepath}")
+    try:
+        wb.save(filepath)
+        print(f"Saved Excel report to {filepath}")
+    except PermissionError:
+        alt_path = filepath.replace(".xlsx", "_generated.xlsx")
+        wb.save(alt_path)
+        print(f"File locked, saved alternative report to {alt_path}")
 
 print("Excel generator function ready.")

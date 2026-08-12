@@ -13,7 +13,7 @@ from reportlab.platypus import (
 )
 
 # Output directory setup
-BASE_DIR = r"c:\Users\sande\Desktop\SMARTBIZ - Final\Testing_Reports"
+BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 SELENIUM_DIR = os.path.join(BASE_DIR, "Selenium_Web")
 LOAD_DIR = os.path.join(BASE_DIR, "Load_Testing")
 SECURITY_DIR = os.path.join(BASE_DIR, "Security_Compliance")
