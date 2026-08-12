@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Testing & Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+ENV/
+
+# Temporary Excel & Editor lock files
+~$*.xlsx
+~$*.docx
+~$*
+
+# Production builds
+dist/
+build/
+bin/
+out/
+.gradle/
+.idea/
+.vscode/
+
+# Local Environment Variables & Secrets
+.env
+.env.local
+.env.*.local
+local.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+credentials.json
+google-services.json
+
+# System Files & Logs
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log
