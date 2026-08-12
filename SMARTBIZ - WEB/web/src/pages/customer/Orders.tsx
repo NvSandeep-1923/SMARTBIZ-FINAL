@@ -19,7 +19,7 @@ const Orders = () => {
           .single();
 
         if (customerData) {
-          const { data, error } = await supabase
+          const { data } = await supabase
             .from('orders')
             .select('*')
             .eq('customer_id', customerData.id)

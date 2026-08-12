@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { Product, Inventory, Order } from '../../types';
-import { Search, ShoppingCart, Loader2, CreditCard, Banknote, PackageCheck, Truck, CheckCircle } from 'lucide-react';
+import { Search, ShoppingCart, Loader2, CreditCard, Banknote, Truck, CheckCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 const WorkerDashboard = () => {
