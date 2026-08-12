@@ -39,8 +39,8 @@ jobs:
       - name: Install Node Dependencies & Build Web Preview
         env:
           VITE_BASE_PATH: /
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL || 'https://nxvaqutewvgpwtojobiy.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || vars.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54dmFxdXRld3ZncHd0b2pvYml5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU4MzIyNzIsImV4cCI6MjEwMTQwODI3Mn0.08eOmYM8LxJiJrL7Z8GYH1FQaGZAlyZspWyvj9czhes' }}
         run: |
           cd "SMARTBIZ - WEB/web"
           npm ci
@@ -240,8 +240,8 @@ jobs:
       - name: Build SMARTBIZ WEB for Production Deployment
         env:
           VITE_BASE_PATH: /SMARTBIZ-FINAL/
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL || 'https://nxvaqutewvgpwtojobiy.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || vars.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54dmFxdXRld3ZncHd0b2pvYml5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU4MzIyNzIsImV4cCI6MjEwMTQwODI3Mn0.08eOmYM8LxJiJrL7Z8GYH1FQaGZAlyZspWyvj9czhes' }}
         run: |
           cd "SMARTBIZ - WEB/web"
           npm ci
