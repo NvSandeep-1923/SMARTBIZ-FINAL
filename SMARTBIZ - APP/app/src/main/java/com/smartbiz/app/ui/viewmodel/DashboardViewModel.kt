@@ -86,8 +86,25 @@ class DashboardViewModel @Inject constructor(
                     }
                 }
                 _inventory.value = inventoryMap
+                observeProductChanges(businessId)
             } catch (e: Exception) {
                 // handle error
+            }
+        }
+    }
+
+    private var isObservingProducts = false
+    private fun observeProductChanges(businessId: String) {
+        if (isObservingProducts) return
+        isObservingProducts = true
+        viewModelScope.launch {
+            businessRepository.observeProductChanges(businessId).collect {
+                try {
+                    val fetchedProducts = businessRepository.getProducts(businessId)
+                    _products.value = fetchedProducts
+                } catch (e: Exception) {
+                    // handle error
+                }
             }
         }
     }
@@ -157,7 +174,7 @@ class DashboardViewModel @Inject constructor(
         newStatus: com.smartbiz.app.data.model.OrderStatus,
         onResult: (Boolean, String?) -> Unit = { _, _ -> }
     ) {
-        val role = authRepository.currentRole.value ?: com.smartbiz.app.data.model.UserRole.CUSTOMER
+        val role = authRepository.currentRole.value ?: com.smartbiz.app.data.model.UserRole.BUSINESS_OWNER
         viewModelScope.launch {
             val result = orderRepository.updateOrderStatus(order, newStatus, role)
             result.onSuccess { updated ->

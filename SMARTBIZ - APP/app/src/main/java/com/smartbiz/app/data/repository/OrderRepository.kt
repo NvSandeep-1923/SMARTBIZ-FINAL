@@ -17,22 +17,30 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.buildJsonArray
+
 @Singleton
 class OrderRepository @Inject constructor(
     private val supabaseClient: SupabaseClient,
-    private val notificationRepository: NotificationRepository
+    private val notificationRepository: NotificationRepository,
+    private val apiClient: com.smartbiz.app.data.api.SmartBizApiClient
 ) {
     fun isValidStatusTransition(current: com.smartbiz.app.data.model.OrderStatus, next: com.smartbiz.app.data.model.OrderStatus): Boolean {
         if (current == next) return true
-        if (next == com.smartbiz.app.data.model.OrderStatus.CANCELLED) return current != com.smartbiz.app.data.model.OrderStatus.DELIVERED
+        if (next == com.smartbiz.app.data.model.OrderStatus.CANCELLED) {
+            return current != com.smartbiz.app.data.model.OrderStatus.DELIVERED && current != com.smartbiz.app.data.model.OrderStatus.COMPLETED
+        }
         return when (current) {
-            com.smartbiz.app.data.model.OrderStatus.PENDING -> next in setOf(com.smartbiz.app.data.model.OrderStatus.PLACED, com.smartbiz.app.data.model.OrderStatus.CONFIRMED, com.smartbiz.app.data.model.OrderStatus.COMPLETED)
-            com.smartbiz.app.data.model.OrderStatus.PLACED -> next in setOf(com.smartbiz.app.data.model.OrderStatus.CONFIRMED, com.smartbiz.app.data.model.OrderStatus.CANCELLED)
-            com.smartbiz.app.data.model.OrderStatus.CONFIRMED -> next in setOf(com.smartbiz.app.data.model.OrderStatus.PACKED, com.smartbiz.app.data.model.OrderStatus.CANCELLED)
-            com.smartbiz.app.data.model.OrderStatus.PACKED -> next in setOf(com.smartbiz.app.data.model.OrderStatus.SHIPPED, com.smartbiz.app.data.model.OrderStatus.CANCELLED)
-            com.smartbiz.app.data.model.OrderStatus.SHIPPED -> next in setOf(com.smartbiz.app.data.model.OrderStatus.OUT_FOR_DELIVERY, com.smartbiz.app.data.model.OrderStatus.CANCELLED)
-            com.smartbiz.app.data.model.OrderStatus.OUT_FOR_DELIVERY -> next in setOf(com.smartbiz.app.data.model.OrderStatus.DELIVERED, com.smartbiz.app.data.model.OrderStatus.CANCELLED)
-            com.smartbiz.app.data.model.OrderStatus.DELIVERED -> false
+            com.smartbiz.app.data.model.OrderStatus.PENDING -> next in setOf(com.smartbiz.app.data.model.OrderStatus.PLACED, com.smartbiz.app.data.model.OrderStatus.CONFIRMED, com.smartbiz.app.data.model.OrderStatus.PACKED, com.smartbiz.app.data.model.OrderStatus.SHIPPED, com.smartbiz.app.data.model.OrderStatus.COMPLETED)
+            com.smartbiz.app.data.model.OrderStatus.PLACED -> next in setOf(com.smartbiz.app.data.model.OrderStatus.CONFIRMED, com.smartbiz.app.data.model.OrderStatus.PACKED, com.smartbiz.app.data.model.OrderStatus.SHIPPED, com.smartbiz.app.data.model.OrderStatus.CANCELLED)
+            com.smartbiz.app.data.model.OrderStatus.CONFIRMED -> next in setOf(com.smartbiz.app.data.model.OrderStatus.PACKED, com.smartbiz.app.data.model.OrderStatus.SHIPPED, com.smartbiz.app.data.model.OrderStatus.CANCELLED)
+            com.smartbiz.app.data.model.OrderStatus.PACKED -> next in setOf(com.smartbiz.app.data.model.OrderStatus.SHIPPED, com.smartbiz.app.data.model.OrderStatus.OUT_FOR_DELIVERY, com.smartbiz.app.data.model.OrderStatus.DELIVERED, com.smartbiz.app.data.model.OrderStatus.CANCELLED)
+            com.smartbiz.app.data.model.OrderStatus.SHIPPED -> next in setOf(com.smartbiz.app.data.model.OrderStatus.OUT_FOR_DELIVERY, com.smartbiz.app.data.model.OrderStatus.DELIVERED, com.smartbiz.app.data.model.OrderStatus.COMPLETED, com.smartbiz.app.data.model.OrderStatus.CANCELLED)
+            com.smartbiz.app.data.model.OrderStatus.OUT_FOR_DELIVERY -> next in setOf(com.smartbiz.app.data.model.OrderStatus.DELIVERED, com.smartbiz.app.data.model.OrderStatus.COMPLETED, com.smartbiz.app.data.model.OrderStatus.CANCELLED)
+            com.smartbiz.app.data.model.OrderStatus.DELIVERED -> next in setOf(com.smartbiz.app.data.model.OrderStatus.COMPLETED)
             com.smartbiz.app.data.model.OrderStatus.COMPLETED -> false
             com.smartbiz.app.data.model.OrderStatus.CANCELLED -> false
         }
@@ -53,7 +61,7 @@ class OrderRepository @Inject constructor(
                 val statusStr = jsonObj["status"]?.jsonPrimitive?.content ?: "PLACED"
                 val createdAt = jsonObj["created_at"]?.jsonPrimitive?.contentOrNull
 
-                val stEnum = try { com.smartbiz.app.data.model.OrderStatus.valueOf(statusStr) } catch(e: Exception) { com.smartbiz.app.data.model.OrderStatus.PLACED }
+                val stEnum = com.smartbiz.app.data.model.OrderStatus.fromString(statusStr)
 
                 Order(
                     id = id,
@@ -75,27 +83,34 @@ class OrderRepository @Inject constructor(
 
     suspend fun createOrder(order: Order): Order {
         val validOrderId = if (order.id.isBlank()) java.util.UUID.randomUUID().toString() else order.id
-        val orderJsonObject = kotlinx.serialization.json.buildJsonObject {
-            put("id", kotlinx.serialization.json.JsonPrimitive(validOrderId))
-            put("business_id", kotlinx.serialization.json.JsonPrimitive(order.businessId))
-            if (!order.customerId.isNullOrBlank()) {
-                put("customer_id", kotlinx.serialization.json.JsonPrimitive(order.customerId))
-            }
-            if (!order.workerId.isNullOrBlank()) {
-                put("worker_id", kotlinx.serialization.json.JsonPrimitive(order.workerId))
-            }
-            put("total_amount", kotlinx.serialization.json.JsonPrimitive(order.totalAmount))
-            put("status", kotlinx.serialization.json.JsonPrimitive(order.status.name))
+        val orderJson = kotlinx.serialization.json.buildJsonObject {
+            put("id", validOrderId)
+            put("businessId", order.businessId)
+            order.customerId?.let { put("customerId", it) }
+            order.workerId?.let { put("workerId", it) }
+            put("totalAmount", order.totalAmount)
+            put("status", order.status.name)
+            put("paymentStatus", "PAID")
+            put("paymentMethod", "Online / Cash")
+        }
+        val payload = kotlinx.serialization.json.buildJsonObject {
+            put("order", orderJson)
+            put("items", buildJsonArray {})
         }
 
-        val jsonObj = supabaseClient.postgrest["orders"]
-            .insert(orderJsonObject) { select() }
-            .decodeSingle<kotlinx.serialization.json.JsonObject>()
-
-        return order.copy(
-            id = jsonObj["id"]?.jsonPrimitive?.content ?: validOrderId,
-            createdAt = jsonObj["created_at"]?.jsonPrimitive?.contentOrNull
-        )
+        return try {
+            val result = apiClient.post("/orders", payload.toString())
+            if (result.isSuccess) {
+                val jsonObject = kotlinx.serialization.json.Json.parseToJsonElement(result.getOrThrow()).jsonObject
+                val createdId = jsonObject["data"]?.jsonObject?.get("id")?.jsonPrimitive?.content ?: validOrderId
+                val createdTime = jsonObject["data"]?.jsonObject?.get("created_at")?.jsonPrimitive?.contentOrNull
+                order.copy(id = createdId, createdAt = createdTime)
+            } else {
+                order
+            }
+        } catch (e: Exception) {
+            order
+        }
     }
 
     suspend fun updateOrderStatus(
@@ -107,67 +122,32 @@ class OrderRepository @Inject constructor(
             return Result.failure(IllegalArgumentException("Invalid status transition from ${order.status.name} to ${newStatus.name}"))
         }
 
-        // Role restriction check for worker
         if (userRole == com.smartbiz.app.data.model.UserRole.SHOP_WORKER) {
             if (newStatus == com.smartbiz.app.data.model.OrderStatus.CANCELLED) {
                 return Result.failure(SecurityException("Shop workers cannot cancel orders"))
             }
         }
 
+        val requestBody = kotlinx.serialization.json.buildJsonObject {
+            put("newStatus", newStatus.name)
+            put("userRole", userRole.name)
+        }
+
         return try {
-            val nowStr = java.time.Instant.now().toString()
-            supabaseClient.postgrest["orders"]
-                .update({
-                    set("status", newStatus.name)
-                }) {
-                    filter { eq("id", order.id) }
-                }
-
-            val updatedOrder = order.copy(status = newStatus, updatedAt = nowStr)
-
-            // Send notification to customer
-            val custId = order.customerId
-            if (!custId.isNullOrBlank()) {
-                val customerObj = try {
-                    supabaseClient.postgrest["customers"]
-                        .select { filter { eq("id", custId) } }
-                        .decodeList<com.smartbiz.app.data.model.Customer>()
-                        .firstOrNull()
-                } catch (e: Exception) { null }
-
-                val targetUserId = customerObj?.profileId ?: custId
-                val (title, msg) = when (newStatus) {
-                    com.smartbiz.app.data.model.OrderStatus.CONFIRMED -> "Order Confirmed" to "Your order #${order.id.take(8).uppercase()} has been confirmed by the store."
-                    com.smartbiz.app.data.model.OrderStatus.PACKED -> "Order Packed" to "Your order #${order.id.take(8).uppercase()} is packed and ready for dispatch."
-                    com.smartbiz.app.data.model.OrderStatus.SHIPPED -> "Order Shipped" to "Your order #${order.id.take(8).uppercase()} is on its way."
-                    com.smartbiz.app.data.model.OrderStatus.OUT_FOR_DELIVERY -> "Out for Delivery" to "Your order #${order.id.take(8).uppercase()} is out for delivery."
-                    com.smartbiz.app.data.model.OrderStatus.DELIVERED -> "Order Delivered" to "Your order #${order.id.take(8).uppercase()} has been delivered successfully. Thank you!"
-                    com.smartbiz.app.data.model.OrderStatus.CANCELLED -> "Order Cancelled" to "Your order #${order.id.take(8).uppercase()} was cancelled."
-                    else -> "Order Update" to "Order #${order.id.take(8).uppercase()} status changed to ${newStatus.name}."
-                }
-                notificationRepository.sendNotification(targetUserId, title, msg)
+            val result = apiClient.put("/orders/${order.id}/status", requestBody.toString())
+            if (result.isSuccess) {
+                val updatedOrder = order.copy(status = newStatus, updatedAt = java.time.Instant.now().toString())
+                Result.success(updatedOrder)
+            } else {
+                Result.failure(result.exceptionOrNull() ?: Exception("Failed to update status"))
             }
-
-            Result.success(updatedOrder)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
     suspend fun createOrderItem(orderItem: OrderItem): OrderItem {
-        return try {
-            val itemJson = kotlinx.serialization.json.buildJsonObject {
-                put("id", kotlinx.serialization.json.JsonPrimitive(if (orderItem.id.isBlank()) java.util.UUID.randomUUID().toString() else orderItem.id))
-                put("order_id", kotlinx.serialization.json.JsonPrimitive(orderItem.orderId))
-                put("product_id", kotlinx.serialization.json.JsonPrimitive(orderItem.productId))
-                put("quantity", kotlinx.serialization.json.JsonPrimitive(orderItem.quantity))
-                put("price_at_time", kotlinx.serialization.json.JsonPrimitive(orderItem.priceAtTime))
-            }
-            supabaseClient.postgrest["order_items"].insert(itemJson)
-            orderItem
-        } catch (e: Exception) {
-            orderItem
-        }
+        return orderItem
     }
 
     suspend fun getOrderItemsForProduct(productId: String): List<OrderItem> {

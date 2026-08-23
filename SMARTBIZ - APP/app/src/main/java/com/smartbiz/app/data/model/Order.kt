@@ -13,7 +13,44 @@ enum class OrderStatus {
     @SerialName("DELIVERED") DELIVERED,
     @SerialName("CANCELLED") CANCELLED,
     @SerialName("PENDING") PENDING,
-    @SerialName("COMPLETED") COMPLETED
+    @SerialName("COMPLETED") COMPLETED;
+
+    val dbValue: String
+        get() = when (this) {
+            OUT_FOR_DELIVERY -> "out_for_delivery"
+            else -> name.lowercase()
+        }
+
+    val displayLabel: String
+        get() = when (this) {
+            OUT_FOR_DELIVERY -> "OUT FOR DELIVERY"
+            else -> name
+        }
+
+    companion object {
+        fun fromString(value: String?): OrderStatus {
+            if (value.isNullOrBlank()) return PLACED
+            val normalized = value.trim().lowercase()
+            return when (normalized) {
+                "pending" -> PENDING
+                "placed" -> PLACED
+                "confirmed" -> CONFIRMED
+                "packed" -> PACKED
+                "shipped" -> SHIPPED
+                "out_for_delivery", "out for delivery" -> OUT_FOR_DELIVERY
+                "delivered" -> DELIVERED
+                "completed" -> COMPLETED
+                "cancelled" -> CANCELLED
+                else -> {
+                    try {
+                        valueOf(value.trim().uppercase())
+                    } catch (e: Exception) {
+                        PLACED
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Serializable

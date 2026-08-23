@@ -8,10 +8,16 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
 
 @Singleton
 class BusinessRepository @Inject constructor(
-    private val supabaseClient: SupabaseClient
+    private val supabaseClient: SupabaseClient,
+    private val apiClient: com.smartbiz.app.data.api.SmartBizApiClient
 ) {
     suspend fun getBusinesses(): List<Business> {
         return supabaseClient.postgrest["businesses"].select().decodeList<Business>()
@@ -32,19 +38,45 @@ class BusinessRepository @Inject constructor(
     }
     
     suspend fun addProduct(product: Product): Product {
-        return supabaseClient.postgrest["products"]
-            .insert(product) { select() }
-            .decodeSingle<Product>()
+        val payload = kotlinx.serialization.json.buildJsonObject {
+            put("business_id", product.businessId)
+            put("name", product.name)
+            put("price", product.price)
+            put("description", product.description ?: "")
+            put("sku", product.sku ?: "")
+        }
+        val response = apiClient.post("/products", payload.toString())
+        if (response.isSuccess) {
+            val element = response.getOrNull()
+            if (element != null) {
+                val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                val dataObj = element.jsonObject["data"]
+                if (dataObj != null) {
+                    return json.decodeFromJsonElement<Product>(dataObj)
+                }
+            }
+        }
+        throw Exception("Failed to add product via API")
     }
 
     suspend fun updateProduct(product: Product) {
-        supabaseClient.postgrest["products"]
-            .update(product) { filter { eq("id", product.id) } }
+        val payload = kotlinx.serialization.json.buildJsonObject {
+            put("name", product.name)
+            put("price", product.price)
+            put("description", product.description ?: "")
+            put("sku", product.sku ?: "")
+        }
+        val response = apiClient.put("/products/${product.id}", payload.toString())
+        if (!response.isSuccess) {
+            throw Exception("Failed to update product via API")
+        }
     }
 
     suspend fun deleteProduct(productId: String) {
-        supabaseClient.postgrest["products"]
-            .delete { filter { eq("id", productId) } }
+        val response = apiClient.delete("/products/$productId", "")
+        if (!response.isSuccess) {
+            throw Exception("Failed to delete product via API")
+        }
     }
     
     suspend fun getCustomers(businessId: String): List<Customer> {
@@ -61,6 +93,26 @@ class BusinessRepository @Inject constructor(
                 .firstOrNull()
         } catch (e: Exception) {
             null
+        }
+    }
+
+    fun observeProductChanges(businessId: String): kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.callbackFlow {
+        val channel = supabaseClient.channel("products_realtime_$businessId")
+        val flow = channel.postgresChangeFlow<io.github.jan.supabase.realtime.PostgresAction>("public") {
+            table = "products"
+        }
+        val job = kotlinx.coroutines.launch {
+            flow.collect {
+                trySend(Unit)
+            }
+        }
+        try {
+            channel.subscribe()
+        } catch (e: Exception) {
+            android.util.Log.e("BUSINESS_REPO", "Failed to subscribe to products channel", e)
+        }
+        awaitClose {
+            job.cancel()
         }
     }
 }

@@ -46,6 +46,15 @@ fun OwnerDashboardScreen(
         currentUser?.id?.let { notificationViewModel.fetchAndObserveNotifications(it) }
     }
 
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == 1) {
+            val bizId = viewModel.businesses.value.firstOrNull()?.id
+            if (bizId != null) {
+                viewModel.fetchOrders(bizId)
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -202,8 +211,8 @@ fun OwnerDashboardScreen(
                         showAddProductDialog = true 
                     }
                 )
-                1 -> OrdersTabContent(orders) { order, nextStatus ->
-                    viewModel.updateOrderStatus(order, nextStatus)
+                1 -> OrdersTabContent(orders) { order, nextStatus, callback ->
+                    viewModel.updateOrderStatus(order, nextStatus, callback)
                 }
                 2 -> ProductsTabContent(viewModel, showAddProductDialog) { showAddProductDialog = false }
                 3 -> ReportsTabContent(aiInsight, orders)
@@ -674,14 +683,33 @@ fun DashboardMetricCard(title: String, value: String, trend: String, isPositive:
 @Composable
 fun OrdersTabContent(
     orders: List<com.smartbiz.app.data.model.Order>,
-    onUpdateStatus: ((com.smartbiz.app.data.model.Order, com.smartbiz.app.data.model.OrderStatus) -> Unit)? = null
+    onUpdateStatus: ((com.smartbiz.app.data.model.Order, com.smartbiz.app.data.model.OrderStatus, (Boolean, String?) -> Unit) -> Unit)? = null
 ) {
-    var filterStatus by remember { mutableStateOf("All") }
-    val context = androidx.compose.ui.platform.LocalContext.current
+    var filterStatus by remember { mutableStateOf("ALL") }
+    var updatingOrderIds by remember { mutableStateOf(setOf<String>()) }
+
+    val statusTabs = listOf("ALL", "PLACED", "CONFIRMED", "PACKED", "SHIPPED", "OUT FOR DELIVERY", "DELIVERED", "COMPLETED", "CANCELLED")
 
     val filteredOrders = remember(orders, filterStatus) {
-        if (filterStatus == "All") orders
-        else orders.filter { it.status.name == filterStatus }
+        val target = filterStatus.uppercase().trim()
+        if (target == "ALL") {
+            orders
+        } else {
+            orders.filter { order ->
+                val st = order.status.name.uppercase()
+                when (target) {
+                    "PLACED" -> st == "PLACED" || st == "PENDING"
+                    "CONFIRMED" -> st == "CONFIRMED"
+                    "PACKED" -> st == "PACKED"
+                    "SHIPPED" -> st == "SHIPPED"
+                    "OUT FOR DELIVERY", "OUT_FOR_DELIVERY" -> st == "OUT_FOR_DELIVERY"
+                    "DELIVERED" -> st == "DELIVERED"
+                    "COMPLETED" -> st == "COMPLETED"
+                    "CANCELLED" -> st == "CANCELLED"
+                    else -> st == target
+                }
+            }
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -689,12 +717,12 @@ fun OrdersTabContent(
         Spacer(modifier = Modifier.height(12.dp))
 
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(listOf("All", "PLACED", "CONFIRMED", "PACKED", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED").size) { idx ->
-                val st = listOf("All", "PLACED", "CONFIRMED", "PACKED", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED")[idx]
+            items(statusTabs.size) { idx ->
+                val tabName = statusTabs[idx]
                 FilterChip(
-                    selected = filterStatus == st,
-                    onClick = { filterStatus = st },
-                    label = { Text(st, style = MaterialTheme.typography.labelSmall) }
+                    selected = filterStatus.equals(tabName, ignoreCase = true),
+                    onClick = { filterStatus = tabName },
+                    label = { Text(tabName, style = MaterialTheme.typography.labelSmall) }
                 )
             }
         }
@@ -702,8 +730,27 @@ fun OrdersTabContent(
         Spacer(modifier = Modifier.height(16.dp))
 
         if (filteredOrders.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No orders found matching '$filterStatus'.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = 40.dp),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = Icons.Default.Inbox,
+                        contentDescription = null,
+                        modifier = Modifier.size(64.dp),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = if (filterStatus.equals("ALL", ignoreCase = true)) "No orders found" else "No ${filterStatus.uppercase()} orders found",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    )
+                }
             }
         } else {
             androidx.compose.foundation.lazy.LazyColumn(
@@ -711,6 +758,8 @@ fun OrdersTabContent(
             ) {
                 items(filteredOrders.size) { index ->
                     val order = filteredOrders[index]
+                    val isUpdating = updatingOrderIds.contains(order.id)
+
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -736,7 +785,7 @@ fun OrdersTabContent(
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
                                     Text(
-                                        order.status.name,
+                                        order.status.displayLabel,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
@@ -759,8 +808,11 @@ fun OrdersTabContent(
                             HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
                             Spacer(modifier = Modifier.height(12.dp))
 
-                            Text("Update Status:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                            Spacer(modifier = Modifier.height(8.dp))
+                            if (order.status != com.smartbiz.app.data.model.OrderStatus.COMPLETED &&
+                                order.status != com.smartbiz.app.data.model.OrderStatus.CANCELLED) {
+                                Text("Update Status:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
 
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 val nextStatus = when (order.status) {
@@ -769,19 +821,43 @@ fun OrdersTabContent(
                                     com.smartbiz.app.data.model.OrderStatus.PACKED -> com.smartbiz.app.data.model.OrderStatus.SHIPPED
                                     com.smartbiz.app.data.model.OrderStatus.SHIPPED -> com.smartbiz.app.data.model.OrderStatus.OUT_FOR_DELIVERY
                                     com.smartbiz.app.data.model.OrderStatus.OUT_FOR_DELIVERY -> com.smartbiz.app.data.model.OrderStatus.DELIVERED
+                                    com.smartbiz.app.data.model.OrderStatus.DELIVERED -> com.smartbiz.app.data.model.OrderStatus.COMPLETED
                                     else -> null
+                                }
+
+                                val nextButtonLabel = when (nextStatus) {
+                                    com.smartbiz.app.data.model.OrderStatus.CONFIRMED -> "Mark as CONFIRMED"
+                                    com.smartbiz.app.data.model.OrderStatus.PACKED -> "Mark as PACKED"
+                                    com.smartbiz.app.data.model.OrderStatus.SHIPPED -> "Mark as SHIPPED"
+                                    com.smartbiz.app.data.model.OrderStatus.OUT_FOR_DELIVERY -> "Mark as OUT FOR DELIVERY"
+                                    com.smartbiz.app.data.model.OrderStatus.DELIVERED -> "Mark as DELIVERED"
+                                    com.smartbiz.app.data.model.OrderStatus.COMPLETED -> "Mark as COMPLETED"
+                                    else -> "Update Status"
                                 }
 
                                 if (nextStatus != null && onUpdateStatus != null) {
                                     Button(
                                         onClick = {
-                                            onUpdateStatus(order, nextStatus)
-                                            android.widget.Toast.makeText(context, "Status updated to ${nextStatus.name}", android.widget.Toast.LENGTH_SHORT).show()
+                                            updatingOrderIds = updatingOrderIds + order.id
+                                            onUpdateStatus(order, nextStatus) { _, _ ->
+                                                updatingOrderIds = updatingOrderIds - order.id
+                                            }
                                         },
+                                        enabled = !isUpdating,
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                                     ) {
-                                        Text("Mark as ${nextStatus.name}", style = MaterialTheme.typography.labelSmall)
+                                        if (isUpdating) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(16.dp),
+                                                color = Color.White,
+                                                strokeWidth = 2.dp
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Updating...", style = MaterialTheme.typography.labelSmall)
+                                        } else {
+                                            Text(nextButtonLabel, style = MaterialTheme.typography.labelSmall)
+                                        }
                                     }
                                 }
 
@@ -792,9 +868,12 @@ fun OrdersTabContent(
                                 ) {
                                     OutlinedButton(
                                         onClick = {
-                                            onUpdateStatus(order, com.smartbiz.app.data.model.OrderStatus.CANCELLED)
-                                            android.widget.Toast.makeText(context, "Order Cancelled", android.widget.Toast.LENGTH_SHORT).show()
+                                            updatingOrderIds = updatingOrderIds + order.id
+                                            onUpdateStatus(order, com.smartbiz.app.data.model.OrderStatus.CANCELLED) { _, _ ->
+                                                updatingOrderIds = updatingOrderIds - order.id
+                                            }
                                         },
+                                        enabled = !isUpdating,
                                         colors = ButtonDefaults.outlinedButtonColors(contentColor = ErrorRed)
                                     ) {
                                         Text("Cancel", style = MaterialTheme.typography.labelSmall)

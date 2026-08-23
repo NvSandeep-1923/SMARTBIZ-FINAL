@@ -11,11 +11,17 @@ import javax.inject.Singleton
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.add
 
 @Singleton
 class CustomerRepositoryImpl @Inject constructor(
     private val supabaseClient: SupabaseClient,
-    private val notificationRepository: NotificationRepository
+    private val notificationRepository: NotificationRepository,
+    private val apiClient: com.smartbiz.app.data.api.SmartBizApiClient
 ) : CustomerRepository {
 
     private suspend fun getDefaultBusinessId(): String {
@@ -132,7 +138,7 @@ class CustomerRepositoryImpl @Inject constructor(
                         val statusStr = jsonObj["status"]?.jsonPrimitive?.content ?: "PLACED"
                         val created = jsonObj["created_at"]?.jsonPrimitive?.contentOrNull
 
-                        val stEnum = try { com.smartbiz.app.data.model.OrderStatus.valueOf(statusStr) } catch(e: Exception) { com.smartbiz.app.data.model.OrderStatus.PLACED }
+                        val stEnum = com.smartbiz.app.data.model.OrderStatus.fromString(statusStr)
 
                         allOrders.add(
                             Order(
@@ -200,106 +206,61 @@ class CustomerRepositoryImpl @Inject constructor(
 
             val nowStr = java.time.Instant.now().toString()
 
-            // Build JsonObject containing ONLY schema columns of public.orders table
-            val orderJsonObject = kotlinx.serialization.json.buildJsonObject {
-                put("id", kotlinx.serialization.json.JsonPrimitive(validOrderId))
-                put("business_id", kotlinx.serialization.json.JsonPrimitive(finalBusinessId))
-                if (!finalCustomerId.isNullOrBlank() && isValidUuid(finalCustomerId)) {
-                    put("customer_id", kotlinx.serialization.json.JsonPrimitive(finalCustomerId))
-                }
-                if (!order.workerId.isNullOrBlank() && isValidUuid(order.workerId)) {
-                    put("worker_id", kotlinx.serialization.json.JsonPrimitive(order.workerId))
-                }
-                put("total_amount", kotlinx.serialization.json.JsonPrimitive(order.totalAmount))
-                put("status", kotlinx.serialization.json.JsonPrimitive(order.status.name))
-                put("created_at", kotlinx.serialization.json.JsonPrimitive(order.createdAt ?: nowStr))
-            }
-
-            android.util.Log.d("CREATE_ORDER", "[ORDER_INSERT] Payload: $orderJsonObject")
-            val returnedJsonObj = supabaseClient.postgrest["orders"]
-                .insert(orderJsonObject) { select() }
-                .decodeSingle<kotlinx.serialization.json.JsonObject>()
-
-            val insertedOrderId = returnedJsonObj["id"]?.jsonPrimitive?.content ?: validOrderId
-            val insertedCreatedAt = returnedJsonObj["created_at"]?.jsonPrimitive?.contentOrNull ?: nowStr
-            android.util.Log.d("CREATE_ORDER", "[ORDER_INSERT_SUCCESS] Created order ID: $insertedOrderId")
-
             val isCod = order.paymentMethod?.contains("Cash", ignoreCase = true) == true || 
                         order.paymentMethod?.contains("COD", ignoreCase = true) == true
             val computedPaymentStatus = if (isCod) "UNPAID (COD)" else "PAID"
 
-            val createdOrder = Order(
-                id = insertedOrderId,
-                businessId = finalBusinessId,
-                customerId = finalCustomerId ?: rawCustId,
-                workerId = order.workerId,
-                totalAmount = order.totalAmount,
-                status = order.status,
-                paymentStatus = computedPaymentStatus,
-                paymentMethod = order.paymentMethod ?: "Cash on Delivery",
-                createdAt = insertedCreatedAt,
-                updatedAt = nowStr
-            )
-
-            // Insert order items
-            val itemsToInsert = items.map { item ->
-                item.copy(
-                    id = if (item.id.isBlank()) java.util.UUID.randomUUID().toString() else item.id,
-                    orderId = createdOrder.id
-                )
+            val orderJson = kotlinx.serialization.json.buildJsonObject {
+                put("id", validOrderId)
+                put("businessId", finalBusinessId)
+                finalCustomerId?.let { put("customerId", it) }
+                order.workerId?.let { put("workerId", it) }
+                put("totalAmount", order.totalAmount)
+                put("status", order.status.name)
+                put("paymentStatus", computedPaymentStatus)
+                put("paymentMethod", order.paymentMethod ?: "Cash on Delivery")
             }
 
-            if (itemsToInsert.isNotEmpty()) {
-                android.util.Log.d("CREATE_ORDER", "Inserting order_items count=${itemsToInsert.size}")
-                try {
-                    supabaseClient.postgrest["order_items"].insert(itemsToInsert)
-                } catch (e: Exception) {
-                    android.util.Log.e("CREATE_ORDER", "order_items insert warning: ${e.message}")
+            val itemsJson = buildJsonArray {
+                items.forEach { item ->
+                    add(buildJsonObject {
+                        put("id", if (item.id.isBlank()) java.util.UUID.randomUUID().toString() else item.id)
+                        put("productId", item.productId)
+                        put("quantity", item.quantity)
+                        put("priceAtTime", item.priceAtTime)
+                    })
                 }
             }
 
-            // Create payment record in customer_payments table
-            if (finalCustomerId != null && isValidUuid(finalCustomerId)) {
-                try {
-                    val paymentRecord = kotlinx.serialization.json.buildJsonObject {
-                        put("id", kotlinx.serialization.json.JsonPrimitive(java.util.UUID.randomUUID().toString()))
-                        put("business_id", kotlinx.serialization.json.JsonPrimitive(createdOrder.businessId))
-                        put("customer_id", kotlinx.serialization.json.JsonPrimitive(finalCustomerId))
-                        put("order_id", kotlinx.serialization.json.JsonPrimitive(createdOrder.id))
-                        put("amount", kotlinx.serialization.json.JsonPrimitive(createdOrder.totalAmount))
-                        put("payment_method", kotlinx.serialization.json.JsonPrimitive(createdOrder.paymentMethod ?: "Cash on Delivery"))
-                        put("transaction_id", kotlinx.serialization.json.JsonPrimitive("TXN_${createdOrder.id.take(8).uppercase()}"))
-                        put("status", kotlinx.serialization.json.JsonPrimitive(if (isCod) "PENDING" else "COMPLETED"))
-                    }
-                    supabaseClient.postgrest["customer_payments"].insert(paymentRecord)
-                } catch (e: Exception) {
-                    android.util.Log.w("CREATE_ORDER", "Could not record payment entry: ${e.message}")
-                }
+            val payload = buildJsonObject {
+                put("order", orderJson)
+                put("items", itemsJson)
             }
 
-            // Trigger Notifications
-            val orderRef = createdOrder.id.take(8).uppercase()
-            // 1. Notify Owner & Worker of the business
-            notificationRepository.notifyBusinessStaff(
-                businessId = createdOrder.businessId,
-                title = "New Customer Order (${createdOrder.paymentMethod})",
-                body = "New order #$orderRef for ₹${String.format("%.2f", createdOrder.totalAmount)} via ${createdOrder.paymentMethod}."
-            )
-
-            // 2. Notify Customer
-            val custUserId = rawCustId ?: finalCustomerId
-            if (!custUserId.isNullOrBlank()) {
-                notificationRepository.sendNotification(
-                    userId = custUserId,
-                    title = "Order Placed Successfully",
-                    body = "Your order #$orderRef for ₹${String.format("%.2f", createdOrder.totalAmount)} via ${createdOrder.paymentMethod} is placed!"
+            val result = apiClient.post("/orders", payload.toString())
+            if (result.isSuccess) {
+                val jsonObject = kotlinx.serialization.json.Json.parseToJsonElement(result.getOrThrow()).jsonObject
+                val createdId = jsonObject["data"]?.jsonObject?.get("id")?.jsonPrimitive?.content ?: validOrderId
+                val createdTime = jsonObject["data"]?.jsonObject?.get("created_at")?.jsonPrimitive?.contentOrNull
+                
+                // Return updated Order model
+                Order(
+                    id = createdId,
+                    businessId = finalBusinessId,
+                    customerId = finalCustomerId ?: rawCustId,
+                    workerId = order.workerId,
+                    totalAmount = order.totalAmount,
+                    status = order.status,
+                    paymentStatus = computedPaymentStatus,
+                    paymentMethod = order.paymentMethod ?: "Cash on Delivery",
+                    createdAt = createdTime ?: nowStr,
+                    updatedAt = nowStr
                 )
+            } else {
+                null
             }
-
-            android.util.Log.d("CREATE_ORDER", "Order creation SUCCESS: ${createdOrder.id}")
-            createdOrder
         } catch (e: Exception) {
-            android.util.Log.e("CREATE_ORDER", "Order insertion failed: ${e.message}", e)
+            android.util.Log.e("CREATE_ORDER", "Error creating order via Express API: ${e.message}")
             null
         }
     }
@@ -336,14 +297,16 @@ class CustomerRepositoryImpl @Inject constructor(
                 .decodeList<Customer>()
                 .firstOrNull() ?: return false
 
-            val newBalance = maxOf(0.0, customer.creditBalance - amount)
-            supabaseClient.postgrest["customers"]
-                .update({
-                    set("credit_balance", newBalance)
-                }) {
-                    filter { eq("id", customerId) }
-                }
-            true
+            val payload = kotlinx.serialization.json.buildJsonObject {
+                put("businessId", customer.businessId)
+                put("customerId", customerId)
+                put("amount", amount)
+                put("paymentMethod", "UPI / Cash / Credit Adj")
+                put("status", "COMPLETED")
+            }
+
+            val result = apiClient.post("/payments", payload.toString())
+            result.isSuccess
         } catch (e: Exception) {
             false
         }

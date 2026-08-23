@@ -31,7 +31,8 @@ import javax.inject.Singleton
 @Singleton
 class CustomerFinanceRepositoryImpl @Inject constructor(
     private val supabaseClient: SupabaseClient,
-    private val riskEngine: CustomerRiskEngine
+    private val riskEngine: CustomerRiskEngine,
+    private val apiClient: com.smartbiz.app.data.api.SmartBizApiClient
 ) : CustomerFinanceRepository {
 
     override suspend fun getCustomerPayments(businessId: String): List<CustomerPayment> {
@@ -81,24 +82,18 @@ class CustomerFinanceRepositoryImpl @Inject constructor(
     override suspend fun recordPayment(payment: CustomerPayment): Boolean {
         return withContext(Dispatchers.IO) {
             try {
-                val validId = if (payment.id.isBlank()) UUID.randomUUID().toString() else payment.id
-                val paymentToInsert = payment.copy(id = validId)
-                supabaseClient.postgrest["customer_payments"].insert(paymentToInsert)
-
-                // Update customer credit balance in customers table
-                val existing = supabaseClient.postgrest["customers"]
-                    .select { filter { eq("id", payment.customerId) } }
-                    .decodeList<Customer>()
-                    .firstOrNull()
-
-                if (existing != null) {
-                    val newBal = maxOf(0.0, existing.creditBalance - payment.amount)
-                    supabaseClient.postgrest["customers"]
-                        .update({ set("credit_balance", newBal) }) {
-                            filter { eq("id", payment.customerId) }
-                        }
+                val payload = kotlinx.serialization.json.buildJsonObject {
+                    put("businessId", payment.businessId)
+                    put("customerId", payment.customerId)
+                    put("amount", payment.amount)
+                    put("paymentMethod", payment.paymentMethod ?: "UPI / Online")
+                    put("transactionId", payment.transactionId ?: "")
+                    put("status", payment.status)
+                    payment.dueDate?.let { put("dueDate", it) }
                 }
-                true
+
+                val result = apiClient.post("/payments", payload.toString())
+                result.isSuccess
             } catch (e: Exception) {
                 Log.e("FINANCE_REPO", "Failed to record payment", e)
                 false
@@ -109,9 +104,16 @@ class CustomerFinanceRepositoryImpl @Inject constructor(
     override suspend fun logPaymentReminder(reminder: PaymentReminder): Boolean {
         return withContext(Dispatchers.IO) {
             try {
-                val validId = if (reminder.id.isBlank()) UUID.randomUUID().toString() else reminder.id
-                supabaseClient.postgrest["payment_reminders"].insert(reminder.copy(id = validId))
-                true
+                val payload = kotlinx.serialization.json.buildJsonObject {
+                    put("id", if (reminder.id.isBlank()) UUID.randomUUID().toString() else reminder.id)
+                    put("businessId", reminder.businessId)
+                    put("customerId", reminder.customerId)
+                    put("reminderType", reminder.reminderType)
+                    put("status", reminder.status)
+                    reminder.sentAt?.let { put("sentAt", it) }
+                }
+                val result = apiClient.post("/reminders", payload.toString())
+                result.isSuccess
             } catch (e: Exception) {
                 Log.e("FINANCE_REPO", "Failed to log reminder", e)
                 false

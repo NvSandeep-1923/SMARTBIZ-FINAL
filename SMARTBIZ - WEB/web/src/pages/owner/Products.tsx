@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { api } from '../../lib/api';
 import { Product } from '../../types';
 import { Loader2, Plus, Edit2, Trash2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -36,7 +37,23 @@ const Products = () => {
   };
 
   useEffect(() => {
-    if (profile?.business_id) fetchProducts();
+    if (!profile?.business_id) return;
+    fetchProducts();
+
+    const channel = supabase
+      .channel(`public:products:${profile.business_id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'products', filter: `business_id=eq.${profile.business_id}` },
+        () => {
+          fetchProducts();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [profile]);
 
   const openModal = (prod: Product | null = null) => {
@@ -63,29 +80,26 @@ const Products = () => {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const payload = {
-        business_id: profile?.business_id,
-        name,
-        price: parseFloat(price),
-        category,
-        description,
-        status: 'ACTIVE'
-      };
-
       if (editingProduct) {
-        await supabase.from('products').update(payload).eq('id', editingProduct.id);
+        const payload = {
+          name,
+          price: parseFloat(price),
+          description,
+          category,
+        };
+        await api.put(`/products/${editingProduct.id}`, payload);
       } else {
-        const { data: newProd } = await supabase.from('products').insert([payload]).select().single();
-        if (newProd) {
-          // Initialize inventory for new product
-          await supabase.from('inventory').insert([{
-            product_id: newProd.id,
-            quantity: 0,
-            low_stock_threshold: 10
-          }]);
-        }
+        const payload = {
+          business_id: profile?.business_id,
+          name,
+          price: parseFloat(price),
+          description,
+          sku: `SKU-${Date.now().toString().slice(-6)}`,
+          quantity: 0,
+          low_stock_threshold: 10
+        };
+        await api.post('/products', payload);
       }
-      fetchProducts();
       closeModal();
     } catch (err) {
       console.error('Error saving product', err);
@@ -95,8 +109,7 @@ const Products = () => {
   const handleDelete = async (id: string) => {
     if (confirm('Are you sure you want to delete this product?')) {
       try {
-        await supabase.from('products').delete().eq('id', id);
-        fetchProducts();
+        await api.delete(`/products/${id}`);
       } catch (err) {
         console.error('Error deleting product', err);
       }

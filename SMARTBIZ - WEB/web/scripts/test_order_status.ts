@@ -12,7 +12,7 @@ async function testOrderUpdate() {
   const { data: order } = await supabase.from('orders').select('id').limit(1).single();
   if (order) {
     const { error } = await supabase.from('orders').update({ status: 'PLACED' }).eq('id', order.id);
-    console.log('Update result:', error);
+    console.log('Update result:', JSON.stringify(error, null, 2));
   }
 }
 testOrderUpdate();

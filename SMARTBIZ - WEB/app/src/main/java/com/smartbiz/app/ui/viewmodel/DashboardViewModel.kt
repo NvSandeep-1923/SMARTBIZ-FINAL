@@ -86,8 +86,25 @@ class DashboardViewModel @Inject constructor(
                     }
                 }
                 _inventory.value = inventoryMap
+                observeProductChanges(businessId)
             } catch (e: Exception) {
                 // handle error
+            }
+        }
+    }
+
+    private var isObservingProducts = false
+    private fun observeProductChanges(businessId: String) {
+        if (isObservingProducts) return
+        isObservingProducts = true
+        viewModelScope.launch {
+            businessRepository.observeProductChanges(businessId).collect {
+                try {
+                    val fetchedProducts = businessRepository.getProducts(businessId)
+                    _products.value = fetchedProducts
+                } catch (e: Exception) {
+                    // handle error
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { api } from '../../lib/api';
 import { Order } from '../../types';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -87,30 +88,10 @@ const OwnerOrders = () => {
 
   const updateStatus = async (id: string, newStatus: string) => {
     try {
-      // 1. Update delivery tracking
-      const { error: trackingError } = await supabase.from('delivery_tracking').insert([{
-        order_id: id,
-        status: newStatus,
-        note: `Status updated to ${newStatus}`
-      }]);
-      
-      if (trackingError) {
-        if (trackingError.code === 'PGRST205') {
-          alert('Warning: The delivery_tracking table is missing from your Supabase database. Intermediate order tracking statuses will not be saved until the 001_complete_order_tracking_notifications_migration.sql script is executed.');
-        } else {
-          console.error('Failed to update delivery tracking', trackingError);
-        }
-      }
-
-      // 2. If delivered or cancelled, update the actual order status
-      if (newStatus === 'DELIVERED' || newStatus === 'COMPLETED') {
-        await supabase.from('orders').update({ status: 'COMPLETED' }).eq('id', id);
-        await supabase.from('customer_payments').update({ status: 'COMPLETED' }).eq('order_id', id);
-      } else if (newStatus === 'CANCELLED') {
-        await supabase.from('orders').update({ status: 'CANCELLED' }).eq('id', id);
-      }
-      
-      fetchOrders();
+      await api.put(`/orders/${id}/status`, {
+        newStatus,
+        userRole: profile?.role || 'BUSINESS_OWNER'
+      });
     } catch (err) {
       console.error('Failed to update status', err);
     }

@@ -750,8 +750,25 @@ fun CustomerDeliveriesTab(
     val context = LocalContext.current
 
     val filteredOrders = remember(orders, filterStatus) {
-        if (filterStatus == "All") orders
-        else orders.filter { it.status.name == filterStatus }
+        val target = filterStatus.uppercase().trim()
+        if (target == "ALL") {
+            orders
+        } else {
+            orders.filter { order ->
+                val st = order.status.name.uppercase()
+                when (target) {
+                    "PLACED" -> st == "PLACED" || st == "PENDING"
+                    "CONFIRMED" -> st == "CONFIRMED"
+                    "PACKED" -> st == "PACKED"
+                    "SHIPPED" -> st == "SHIPPED"
+                    "OUT_FOR_DELIVERY", "OUT FOR DELIVERY" -> st == "OUT_FOR_DELIVERY"
+                    "DELIVERED" -> st == "DELIVERED"
+                    "COMPLETED" -> st == "COMPLETED"
+                    "CANCELLED" -> st == "CANCELLED"
+                    else -> st == target
+                }
+            }
+        }
     }
 
     Column(

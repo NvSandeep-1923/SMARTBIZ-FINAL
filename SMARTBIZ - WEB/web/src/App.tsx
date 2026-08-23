@@ -23,6 +23,7 @@ import OwnerDashboard from './pages/owner/OwnerDashboard';
 import Products from './pages/owner/Products';
 import Inventory from './pages/owner/Inventory';
 import OwnerOrders from './pages/owner/OwnerOrders';
+import Customers from './pages/owner/Customers';
 
 // Worker Pages
 import WorkerDashboard from './pages/worker/WorkerDashboard';
@@ -70,6 +71,7 @@ const AppRoutes = () => {
         <Route path="products" element={<Products />} />
         <Route path="inventory" element={<Inventory />} />
         <Route path="orders" element={<OwnerOrders />} />
+        <Route path="customers" element={<Customers />} />
       </Route>
 
       {/* Worker Routes */}

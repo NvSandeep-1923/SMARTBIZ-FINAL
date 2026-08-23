@@ -1,0 +1,243 @@
+{
+  "customers": [
+    {
+      "id": "87bff7d7-341b-4bc6-8847-0dd3ce7764b3",
+      "name": "Demo Customer 1",
+      "credit_balance": 0
+    },
+    {
+      "id": "73dc89e3-7101-46ec-a7e6-4f122e37afa8",
+      "name": "Demo Customer 2",
+      "credit_balance": 0
+    },
+    {
+      "id": "bc11eb84-c0f1-47f1-b6c3-da1c7e8217be",
+      "name": "Demo Customer 3",
+      "credit_balance": 0
+    },
+    {
+      "id": "62bb8d44-f306-4b04-87a7-a409a468374f",
+      "name": "Demo Customer 4",
+      "credit_balance": 0
+    },
+    {
+      "id": "ec1c92a8-1824-421a-bf42-735f2c85e3da",
+      "name": "Demo Customer 5",
+      "credit_balance": 0
+    },
+    {
+      "id": "d5e8ae5a-f1ae-41ea-ab1d-ad5db2d7aeff",
+      "name": "Demo Customer 6",
+      "credit_balance": 0
+    },
+    {
+      "id": "48595234-8df9-4d80-a3d8-707be6b42738",
+      "name": "Demo Customer 7",
+      "credit_balance": 0
+    },
+    {
+      "id": "d9ccf385-2637-4f3e-9b67-f073c5a34768",
+      "name": "Demo Customer 8",
+      "credit_balance": 0
+    },
+    {
+      "id": "f2af5bc6-c05e-4307-bdd1-4b2ac49510eb",
+      "name": "Demo Customer 9",
+      "credit_balance": 0
+    },
+    {
+      "id": "eafc5915-53e6-424f-8d08-e9f6c4da2392",
+      "name": "Demo Customer 10",
+      "credit_balance": 0
+    },
+    {
+      "id": "36f7f617-30bc-4d78-b731-c28ee2d8073b",
+      "name": "yesvanth",
+      "credit_balance": 0
+    },
+    {
+      "id": "38c32ba5-a3fe-4e6a-9090-15717bd03084",
+      "name": "nagesh",
+      "credit_balance": 0
+    }
+  ],
+  "orders": [
+    {
+      "id": "e70e0726-a449-4c35-8b6f-2f62864a44f5",
+      "customer_id": "f2af5bc6-c05e-4307-bdd1-4b2ac49510eb",
+      "total_amount": 3047,
+      "status": "COMPLETED",
+      "payment_status": "PAID",
+      "created_at": "2026-07-23T03:35:56.827+00:00"
+    },
+    {
+      "id": "2941ed41-0e80-4b1f-a225-53f51108b683",
+      "customer_id": "d9ccf385-2637-4f3e-9b67-f073c5a34768",
+      "total_amount": 2920,
+      "status": "COMPLETED",
+      "payment_status": "PAID",
+      "created_at": "2026-07-28T03:35:57.557+00:00"
+    },
+    {
+      "id": "f55bf07a-9615-417c-892e-00a9ba8fdf70",
+      "customer_id": "d5e8ae5a-f1ae-41ea-ab1d-ad5db2d7aeff",
+      "total_amount": 375,
+      "status": "COMPLETED",
+      "payment_status": "PAID",
+      "created_at": "2026-07-21T03:35:58.422+00:00"
+    },
+    {
+      "id": "227384fb-4039-41e3-890e-4d59985df71f",
+      "customer_id": "bc11eb84-c0f1-47f1-b6c3-da1c7e8217be",
+      "total_amount": 3417,
+      "status": "COMPLETED",
+      "payment_status": "PAID",
+      "created_at": "2026-07-27T03:35:59.26+00:00"
+    },
+    {
+      "id": "6bd42a63-acb9-40ae-bc0f-e749a90248f5",
+      "customer_id": "d9ccf385-2637-4f3e-9b67-f073c5a34768",
+      "total_amount": 120,
+      "status": "COMPLETED",
+      "payment_status": "PAID",
+      "created_at": "2026-07-19T03:36:00.106+00:00"
+    },
+    {
+      "id": "adf00eb6-674c-4dff-953c-5870368a9683",
+      "customer_id": "eafc5915-53e6-424f-8d08-e9f6c4da2392",
+      "total_amount": 825,
+      "status": "COMPLETED",
+      "payment_status": "PAID",
+      "created_at": "2026-08-06T03:36:01.042+00:00"
+    },
+    {
+      "id": "b2563ece-d5ba-43a5-915b-30d2102eafa4",
+      "customer_id": "ec1c92a8-1824-421a-bf42-735f2c85e3da",
+      "total_amount": 2308,
+      "status": "COMPLETED",
+      "payment_status": "PAID",
+      "created_at": "2026-08-05T03:36:01.756+00:00"
+    },
+    {
+      "id": "6b905cb0-7138-437c-a5c4-d5921619df8c",
+      "customer_id": "73dc89e3-7101-46ec-a7e6-4f122e37afa8",
+      "total_amount": 2650,
+      "status": "COMPLETED",
+      "payment_status": "PAID",
+      "created_at": "2026-08-07T03:36:02.628+00:00"
+    },
+    {
+      "id": "b62c350d-cab7-402a-a38b-da7d99aa95c3",
+      "customer_id": "f2af5bc6-c05e-4307-bdd1-4b2ac49510eb",
+      "total_amount": 1390,
+      "status": "COMPLETED",
+      "payment_status": "PAID",
+      "created_at": "2026-07-14T03:36:03.493+00:00"
+    },
+    {
+      "id": "babf2b25-9a28-4116-91f6-86cbed5db790",
+      "customer_id": "eafc5915-53e6-424f-8d08-e9f6c4da2392",
+      "total_amount": 1650,
+      "status": "COMPLETED",
+      "payment_status": "PAID",
+      "created_at": "2026-07-27T03:36:04.371+00:00"
+    },
+    {
+      "id": "d921f644-77e2-43f6-8edd-8b4e6337162a",
+      "customer_id": "48595234-8df9-4d80-a3d8-707be6b42738",
+      "total_amount": 1400,
+      "status": "COMPLETED",
+      "payment_status": "PAID",
+      "created_at": "2026-07-22T03:36:05.236+00:00"
+    },
+    {
+      "id": "c9c2d8f6-d4ea-4adb-ad3c-1f0a083517c8",
+      "customer_id": "62bb8d44-f306-4b04-87a7-a409a468374f",
+      "total_amount": 1160,
+      "status": "COMPLETED",
+      "payment_status": "PAID",
+      "created_at": "2026-08-08T03:36:05.93+00:00"
+    },
+    {
+      "id": "ff0de2b6-d87f-492d-9098-9b1ec8e6e502",
+      "customer_id": "48595234-8df9-4d80-a3d8-707be6b42738",
+      "total_amount": 2605,
+      "status": "COMPLETED",
+      "payment_status": "PAID",
+      "created_at": "2026-07-22T03:36:06.962+00:00"
+    },
+    {
+      "id": "b97fbb66-c4de-4d7e-940e-9da24950f2ad",
+      "customer_id": "48595234-8df9-4d80-a3d8-707be6b42738",
+      "total_amount": 3027,
+      "status": "COMPLETED",
+      "payment_status": "PAID",
+      "created_at": "2026-07-29T03:36:07.809+00:00"
+    },
+    {
+      "id": "bd21bd91-a660-4d31-b674-b759c0b2ac7a",
+      "customer_id": "87bff7d7-341b-4bc6-8847-0dd3ce7764b3",
+      "total_amount": 2879,
+      "status": "COMPLETED",
+      "payment_status": "PAID",
+      "created_at": "2026-07-28T03:36:08.661+00:00"
+    },
+    {
+      "id": "0caa8d73-9162-41c7-9f43-dec817389346",
+      "customer_id": "87bff7d7-341b-4bc6-8847-0dd3ce7764b3",
+      "total_amount": 2437,
+      "status": "PENDING",
+      "payment_status": "PAID",
+      "created_at": "2026-07-29T03:36:09.502+00:00"
+    },
+    {
+      "id": "60b6f6a9-d358-4502-9fd0-599cf13a4d3f",
+      "customer_id": "48595234-8df9-4d80-a3d8-707be6b42738",
+      "total_amount": 1850,
+      "status": "PENDING",
+      "payment_status": "PAID",
+      "created_at": "2026-07-13T03:36:10.201+00:00"
+    },
+    {
+      "id": "e25f5d2a-3a41-4156-a74d-64f313107c3e",
+      "customer_id": "d9ccf385-2637-4f3e-9b67-f073c5a34768",
+      "total_amount": 380,
+      "status": "PENDING",
+      "payment_status": "PAID",
+      "created_at": "2026-07-22T03:36:10.877+00:00"
+    },
+    {
+      "id": "028862f5-b353-4e56-8880-aadb8be87ebd",
+      "customer_id": "87bff7d7-341b-4bc6-8847-0dd3ce7764b3",
+      "total_amount": 2917,
+      "status": "PENDING",
+      "payment_status": "PAID",
+      "created_at": "2026-07-17T03:36:11.66+00:00"
+    },
+    {
+      "id": "6fefea72-d7c6-4b8d-848a-49d3a7bf09b7",
+      "customer_id": "73dc89e3-7101-46ec-a7e6-4f122e37afa8",
+      "total_amount": 420,
+      "status": "PENDING",
+      "payment_status": "PAID",
+      "created_at": "2026-08-02T03:36:12.317+00:00"
+    },
+    {
+      "id": "723cfc26-f24b-4871-ad10-2f94f1a9c43b",
+      "customer_id": "36f7f617-30bc-4d78-b731-c28ee2d8073b",
+      "total_amount": 110,
+      "status": "PENDING",
+      "payment_status": "PAID",
+      "created_at": "2026-08-22T08:53:44.086448+00:00"
+    },
+    {
+      "id": "422e1215-65fc-4de6-9ff2-d04c807ae038",
+      "customer_id": "36f7f617-30bc-4d78-b731-c28ee2d8073b",
+      "total_amount": 60,
+      "status": "PENDING",
+      "payment_status": "PAID",
+      "created_at": "2026-08-14T04:53:42.828445+00:00"
+    }
+  ],
+  "payments": []
+}

@@ -209,6 +209,8 @@ const WorkerDashboard = () => {
         await supabase.from('customer_payments').update({ status: 'COMPLETED' }).eq('order_id', id);
       } else if (newStatus === 'CANCELLED') {
         await supabase.from('orders').update({ status: 'CANCELLED' }).eq('id', id);
+      } else {
+        await supabase.from('orders').update({ status: 'PENDING' }).eq('id', id);
       }
 
       fetchWorkerData();

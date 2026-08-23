@@ -114,8 +114,8 @@ fun WorkerDashboardScreen(
                     isReadOnly = true
                 )
                 2 -> InventoryScreen(viewModel)
-                3 -> OrdersTabContent(orders) { order, nextStatus ->
-                    viewModel.updateOrderStatus(order, nextStatus)
+                3 -> OrdersTabContent(orders) { order, nextStatus, callback ->
+                    viewModel.updateOrderStatus(order, nextStatus, callback)
                 }
                 4 -> com.smartbiz.app.ui.screens.owner.ProfileTabContent(onLogoutClick = onLogoutClick)
             }

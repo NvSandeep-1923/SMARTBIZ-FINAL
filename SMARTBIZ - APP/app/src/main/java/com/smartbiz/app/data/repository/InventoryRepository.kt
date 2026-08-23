@@ -13,9 +13,13 @@ import javax.inject.Singleton
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.buildJsonObject
+
 @Singleton
 class InventoryRepository @Inject constructor(
-    private val supabaseClient: SupabaseClient
+    private val supabaseClient: SupabaseClient,
+    private val apiClient: com.smartbiz.app.data.api.SmartBizApiClient
 ) {
     suspend fun getInventoryForProduct(productId: String): Inventory? {
         val list = supabaseClient.postgrest["inventory"]
@@ -26,20 +30,11 @@ class InventoryRepository @Inject constructor(
 
     suspend fun updateInventoryQuantity(productId: String, newQuantity: Int) {
         try {
-            val existing = getInventoryForProduct(productId)
-            if (existing != null) {
-                supabaseClient.postgrest["inventory"]
-                    .update({
-                        set("quantity", newQuantity)
-                    }) { filter { eq("product_id", productId) } }
-            } else {
-                val newInv = Inventory(
-                    id = java.util.UUID.randomUUID().toString(),
-                    productId = productId,
-                    quantity = newQuantity
-                )
-                supabaseClient.postgrest["inventory"].insert(newInv)
+            val payload = kotlinx.serialization.json.buildJsonObject {
+                put("productId", productId)
+                put("quantity", newQuantity)
             }
+            apiClient.put("/inventory", payload.toString())
         } catch (e: Exception) {
             android.util.Log.e("INVENTORY_UPDATE", "Failed to update inventory for product: $productId", e)
         }
@@ -47,16 +42,12 @@ class InventoryRepository @Inject constructor(
 
     suspend fun updateInventoryDetails(inventory: Inventory) {
         try {
-            val existing = getInventoryForProduct(inventory.productId)
-            if (existing != null) {
-                supabaseClient.postgrest["inventory"]
-                    .update(inventory) { filter { eq("product_id", inventory.productId) } }
-            } else {
-                val newInv = inventory.copy(
-                    id = if (inventory.id.isBlank()) java.util.UUID.randomUUID().toString() else inventory.id
-                )
-                supabaseClient.postgrest["inventory"].insert(newInv)
+            val payload = kotlinx.serialization.json.buildJsonObject {
+                put("productId", inventory.productId)
+                put("quantity", inventory.quantity)
+                put("lowStockThreshold", inventory.lowStockThreshold)
             }
+            apiClient.put("/inventory", payload.toString())
         } catch (e: Exception) {
             android.util.Log.e("INVENTORY_UPDATE", "Failed to update inventory details for product: ${inventory.productId}", e)
         }
