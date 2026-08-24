@@ -165,7 +165,11 @@ const Reports = () => {
       if (invData) {
         const totalItems = invData.length;
         const lowStock = invData.filter(i => i.quantity <= (i.low_stock_threshold || 10)).length;
-        const totalValue = invData.reduce((sum, i) => sum + (Number(i.quantity) * Number(i.products.price)), 0);
+        const totalValue = invData.reduce((sum, i) => {
+          const prod = i.products as any;
+          const price = Array.isArray(prod) ? prod[0]?.price : prod?.price;
+          return sum + (Number(i.quantity) * Number(price || 0));
+        }, 0);
         
         setInventoryStats({ totalItems, lowStock, totalValue });
       }
