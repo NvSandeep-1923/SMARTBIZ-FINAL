@@ -178,8 +178,12 @@ const OwnerDashboard = () => {
               <div className="text-sm text-gray-500">Process pending orders</div>
             </Link>
             <Link to="/owner/customers" className="block w-full text-left px-4 py-3 rounded-lg border border-gray-200 hover:border-indigo-300 hover:bg-indigo-50 transition-colors">
-              <div className="font-medium text-gray-900">Customer Finance</div>
-              <div className="text-sm text-gray-500">Risk analysis & payments</div>
+              <div className="font-medium text-gray-950">Customer Finance</div>
+              <div className="text-sm text-gray-500 font-medium">Risk analysis & payments</div>
+            </Link>
+            <Link to="/owner/reports" className="block w-full text-left px-4 py-3 rounded-slate-100 rounded-lg border border-gray-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition-all duration-200 group">
+              <div className="font-semibold text-slate-800 group-hover:text-indigo-600 transition-colors">Business Reports & AI Profit Analytics</div>
+              <div className="text-xs text-gray-500 font-medium mt-0.5">Track profitability status, margins, cost of goods, and AI insight summaries</div>
             </Link>
           </div>
         </div>

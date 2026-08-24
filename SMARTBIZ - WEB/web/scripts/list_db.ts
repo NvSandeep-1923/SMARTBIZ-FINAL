@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import * as dotenv from 'dotenv';
 import { resolve } from 'path';
+import * as fs from 'fs';
 
 dotenv.config({ path: resolve(process.cwd(), '.env') });
 dotenv.config({ path: resolve(process.cwd(), '.env.local') });
@@ -24,8 +25,13 @@ async function main() {
   const { data: orders, error: oErr } = await supabase.from('orders').select('id, customer_id, total_amount, status');
   console.log('Orders count:', orders?.length || 0, oErr || '');
   if (orders) {
-    console.log('Sample Orders:', JSON.stringify(orders.slice(0, 10), null, 2));
+    console.log('Sample Orders:', JSON.stringify(orders.slice(0, 1), null, 2));
   }
+
+  const { data: products, error: pErr } = await supabase.from('products').select('*').limit(1);
+  console.log('Sample Product columns:', products ? Object.keys(products[0] || {}) : [], pErr || '');
+  const { data: profiles, error: pErrDetails } = await supabase.from('profiles').select('*').neq('role', 'CUSTOMER');
+  fs.writeFileSync('db_output.json', JSON.stringify({ profiles, pErrDetails }, null, 2));
 }
 
 main();

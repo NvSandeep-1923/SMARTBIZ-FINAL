@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { api } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
@@ -64,8 +65,19 @@ const Customers = () => {
   const [activeTab, setActiveTab] = useState<'customers' | 'history' | 'pending' | 'risk' | 'analytics'>('customers');
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
 
-  // Custom Payment History View States
-  const [historyCustomerId, setHistoryCustomerId] = useState<string | null>(null);
+  // Custom Payment History View url searchParams tracking
+  const [searchParams, setSearchParams] = useSearchParams();
+  const historyCustomerId = searchParams.get('historyCustomerId');
+  const setHistoryCustomerId = (id: string | null) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (id) {
+      nextParams.set('historyCustomerId', id);
+    } else {
+      nextParams.delete('historyCustomerId');
+    }
+    setSearchParams(nextParams);
+  };
+
   const [historySearchQuery, setHistorySearchQuery] = useState('');
   const [historyStatusFilter, setHistoryStatusFilter] = useState<'ALL' | 'PAID' | 'PENDING' | 'PARTIAL' | 'OVERDUE' | 'FAILED'>('ALL');
   const [historyDateFilter, setHistoryDateFilter] = useState<'all' | 'today' | '7days' | '30days' | '3months' | 'year' | 'custom'>('all');
@@ -545,59 +557,48 @@ const Customers = () => {
       setSeeding(true);
       setError(null);
 
-      const order1 = cust.orders[0]?.id || null;
-      const order2 = cust.orders[1]?.id || null;
+      const paymentsToInsert = [];
+      const methods = ['UPI / Online', 'Cash', 'Bank Transfer'];
+      const baseDate = new Date();
 
-      const paymentsToInsert = [
-        {
-          business_id: profile.business_id,
-          customer_id: customerId,
-          order_id: order1,
-          amount: 1500.00,
-          payment_method: 'UPI / Online',
-          transaction_id: 'TXN' + Math.floor(1000000000 + Math.random() * 9000000000),
-          invoice_number: 'INV-2026-0001',
-          status: 'COMPLETED',
-          payment_date: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-          due_date: null
-        },
-        {
-          business_id: profile.business_id,
-          customer_id: customerId,
-          order_id: order1,
-          amount: 500.00,
-          payment_method: 'Cash',
-          transaction_id: 'TXN' + Math.floor(1000000000 + Math.random() * 9000000000),
-          invoice_number: 'INV-2026-0002',
-          status: 'COMPLETED',
-          payment_date: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-          due_date: null
-        },
-        {
-          business_id: profile.business_id,
-          customer_id: customerId,
-          order_id: order1,
-          amount: 920.00,
-          payment_method: 'UPI / Online',
-          transaction_id: null,
-          invoice_number: 'INV-2026-0003',
-          status: 'PENDING',
-          payment_date: null,
-          due_date: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString()
-        },
-        {
-          business_id: profile.business_id,
-          customer_id: customerId,
-          order_id: order2 || order1,
-          amount: 120.00,
-          payment_method: 'UPI / Online',
-          transaction_id: null,
-          invoice_number: 'INV-2026-0004',
-          status: 'PENDING',
-          payment_date: null,
-          due_date: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString()
+      for (let i = 0; i < 35; i++) {
+        const order = cust.orders[i % cust.orders.length] || null;
+        const amount = order 
+          ? Math.floor((Number(order.total_amount) / (2 + Math.floor(Math.random() * 2))) * 100) / 100
+          : (500 + Math.floor(Math.random() * 2000));
+        
+        const statusRoll = Math.random();
+        let status = 'COMPLETED';
+        let paymentDate: string | null = new Date(baseDate.getTime() - (i * 2 + Math.floor(Math.random() * 3)) * 24 * 60 * 60 * 1000).toISOString();
+        let dueDate: string | null = null;
+
+        if (statusRoll < 0.25) {
+          status = 'PENDING';
+          paymentDate = null;
+          dueDate = new Date(baseDate.getTime() + (Math.floor(Math.random() * 15) + 1) * 24 * 60 * 60 * 1000).toISOString();
+        } else if (statusRoll < 0.50) {
+          status = 'OVERDUE';
+          paymentDate = null;
+          dueDate = new Date(baseDate.getTime() - (Math.floor(Math.random() * 10) + 1) * 24 * 60 * 60 * 1000).toISOString();
+        } else if (statusRoll < 0.70) {
+          status = 'PARTIAL';
+          paymentDate = new Date(baseDate.getTime() - (i * 2) * 24 * 60 * 60 * 1000).toISOString();
+          dueDate = new Date(baseDate.getTime() + (Math.floor(Math.random() * 5) + 1) * 24 * 60 * 60 * 1000).toISOString();
         }
-      ];
+
+        paymentsToInsert.push({
+          business_id: profile.business_id,
+          customer_id: customerId,
+          order_id: order?.id || null,
+          amount,
+          payment_method: methods[Math.floor(Math.random() * methods.length)],
+          transaction_id: 'TXN' + Math.floor(1000000000 + Math.random() * 9000000000),
+          invoice_number: `INV-2026-${cust.phone ? cust.phone.slice(-3) : '000'}${i + 10}`,
+          status,
+          payment_date: paymentDate,
+          due_date: dueDate
+        });
+      }
 
       for (const pmt of paymentsToInsert) {
         await api.post('/payments', {
@@ -607,7 +608,9 @@ const Customers = () => {
           paymentMethod: pmt.payment_method,
           transactionId: pmt.transaction_id || undefined,
           status: pmt.status,
-          dueDate: pmt.due_date || undefined
+          dueDate: pmt.due_date || undefined,
+          paymentDate: pmt.payment_date || undefined,
+          invoiceNumber: pmt.invoice_number || undefined
         });
       }
 
@@ -700,31 +703,62 @@ const Customers = () => {
         const overdueCount = overduePayments.length;
 
         // Custom Rule-Based Risk Assessment
-        let riskScore = 15; // Base minimum
+        let riskScore = 90; // Default base credit score for healthy client
         let riskLevel: 'LOW' | 'MEDIUM' | 'HIGH' = 'LOW';
         let riskReason = 'Healthy payment record and zero outstanding dues.';
 
         if (custOrders.length > 0) {
-          riskScore = 100;
+          // Calculate payment recovery rate
+          const recoveryRate = totalPurchases > 0 ? (totalPaid / totalPurchases) * 100 : 100;
+          
           if (overdueAmount > 0) {
-            riskScore -= Math.min(30, Math.floor(overdueAmount / 500)); 
-            riskScore -= Math.min(30, overdueCount * 10); 
+            // Significant deduction for active overdue dues
+            riskScore -= Math.min(45, Math.floor((overdueAmount / totalPurchases) * 45));
+            riskScore -= Math.min(25, overdueCount * 8);
           }
+          
+          // Outstanding balance ratio deduction
           if (outstanding > 0 && totalPurchases > 0) {
             const ratio = outstanding / totalPurchases;
-            riskScore -= Math.min(25, Math.floor(ratio * 25)); 
+            riskScore -= Math.floor(ratio * 20);
           }
+
+          // Credit size penalty
+          if (outstanding > 5000) {
+            riskScore -= 15;
+          } else if (outstanding > 2000) {
+            riskScore -= 5;
+          }
+
+          // Recovery efficiency adjustments
+          if (recoveryRate < 25) {
+            riskScore -= 20;
+          } else if (recoveryRate < 60) {
+            riskScore -= 10;
+          } else if (recoveryRate >= 90) {
+            riskScore += 10;
+          }
+
+          // Capping bounds
           riskScore = Math.max(10, Math.min(100, riskScore));
+        } else {
+          riskScore = 80;
+          riskReason = 'No purchase transactions recorded.';
         }
 
-        if (riskScore < 55) {
+        if (riskScore < 50) {
           riskLevel = 'HIGH';
-          riskReason = `₹${overdueAmount.toFixed(2)} overdue across ${overdueCount} ledger balance(s).`;
+          riskReason = overdueAmount > 0 
+            ? `₹${overdueAmount.toFixed(2)} overdue across ${overdueCount} ledger balance(s).`
+            : `High outstanding credit dues (₹${outstanding.toFixed(2)}) with low payment rate.`;
         } else if (riskScore < 80) {
           riskLevel = 'MEDIUM';
           riskReason = outstanding > 0 
             ? `₹${outstanding.toFixed(2)} active pending balance; no overdue records.`
             : 'Minimal order history or slight payment delays.';
+        } else {
+          riskLevel = 'LOW';
+          riskReason = 'Healthy payment record and zero outstanding dues.';
         }
 
         return {
@@ -1064,6 +1098,24 @@ const Customers = () => {
           </button>
           
           <div className="flex space-x-3 w-full sm:w-auto">
+            <button
+              onClick={() => handleSeedPayments(cust.id)}
+              disabled={seeding}
+              className="inline-flex items-center justify-center space-x-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-750 text-white rounded-lg text-sm font-semibold shadow-sm transition w-full sm:w-auto disabled:opacity-50"
+            >
+              {seeding ? (
+                <>
+                  <Loader2 className="animate-spin h-4 w-4" />
+                  <span>Seeding...</span>
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="h-4 w-4" />
+                  <span>Seed More Payments</span>
+                </>
+              )}
+            </button>
+            
             <button
               onClick={() => downloadPaymentHistoryPDF(cust)}
               disabled={cust.payments.length === 0}
